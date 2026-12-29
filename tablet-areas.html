@@ -51,7 +51,7 @@
         .buscar { margin-left: auto; position: relative; }
         .buscar input { height: 40px; width: min(280px, 60vw); border: 0; border-radius: 999px; padding: 0 16px 0 38px; font-size: .95rem; }
         .buscar i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--gris); }
-        .lista { max-width: 1240px; margin: 18px auto 60px; padding: 0 clamp(10px, 3vw, 28px); display: grid; gap: 16px; }
+        #lista { max-width: 1240px; margin: 18px auto 60px; padding: 0 clamp(10px, 3vw, 28px); display: grid; gap: 16px; }
 
         .orden { overflow: hidden; border-left: 6px solid var(--azul-700); }
         .orden--vencida { border-left-color: var(--rojo); }
@@ -91,6 +91,11 @@
         .tav__btns button:hover { background: #CFE3FA; }
         .tav__btns button.todo { background: var(--verde); color: #fff; }
         .tav__btns button:disabled { opacity: .5; cursor: wait; }
+        .tav__manual { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+        .tav__manual input { height: 42px; min-width: 0; border: 1.5px solid #C3D0E0; border-radius: 10px; padding: 0 10px; font-size: 1.05rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+        .tav__manual input:focus { outline: 3px solid var(--celeste); outline-offset: 1px; border-color: var(--azul-700); }
+        .tav__manual button { height: 42px; padding: 0 14px; border: 0; border-radius: 10px; font-weight: 700; cursor: pointer; background: var(--azul-700); color: #fff; font-size: .95rem; }
+        .tav__manual button:disabled { opacity: .5; cursor: wait; }
         .tav__ok { color: var(--verde); font-weight: 700; text-align: center; }
         .grupo-titulo { font-size: .82rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
         .total-av { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 16px; border-radius: 14px; background: #F6F8FB; }
@@ -358,6 +363,10 @@
                             <button data-sumar="${n}" data-talla="${esc(t.clave)}" data-n="1" data-max="${faltan}" aria-label="Sumar 1 a ${esc(t.etiqueta)}">+1</button>
                             <button data-sumar="${n}" data-talla="${esc(t.clave)}" data-n="${Math.min(5, faltan)}" data-max="${faltan}" aria-label="Sumar ${Math.min(5, faltan)} a ${esc(t.etiqueta)}">+${Math.min(5, faltan)}</button>
                             <button class="todo" data-sumar="${n}" data-talla="${esc(t.clave)}" data-n="${faltan}" data-max="${faltan}" aria-label="Completar ${esc(t.etiqueta)}">Todas</button>
+                        </div>
+                        <div class="tav__manual">
+                            <input type="number" inputmode="numeric" min="1" max="${faltan}" placeholder="Cantidad" id="cant-${n}-${esc(t.clave)}" data-manual="${n}" data-talla="${esc(t.clave)}" data-max="${faltan}" aria-label="Escribir cuántas de talla ${esc(t.etiqueta)} se hicieron">
+                            <button data-sumar-manual="${n}" data-talla="${esc(t.clave)}" data-max="${faltan}" aria-label="Sumar la cantidad escrita a ${esc(t.etiqueta)}"><i class="fas fa-plus"></i> Sumar</button>
                         </div>` : faltan === 0 ? '<div class="tav__ok"><i class="fas fa-check"></i> Lista</div>' : ''}
                     </div>`;
                 }).join('')}</div></div>`).join('');
@@ -433,7 +442,8 @@
         }
 
         async function sumar(n, clave, cantidad, maximo, boton) {
-            if (!(cantidad > 0) || cantidad > maximo) return REG.aviso(`Cantidad no válida. Máximo ${maximo}.`, 'alerta');
+            if (!(cantidad > 0)) return REG.aviso('Escribe cuántas se hicieron (un número mayor que 0).', 'alerta');
+            if (cantidad > maximo) return REG.aviso(`Solo faltan ${maximo}. No se pueden sumar ${cantidad}.`, 'alerta', 4000);
             const o = buscarOrden(n);
             const tope = clave === 'total' ? o.cantidadTotal : parseInt(o.tallas?.[clave]) || 0;
             await conBoton(boton, '', async () => {
@@ -474,7 +484,10 @@
             if (b.dataset.iniciar) iniciar(b.dataset.iniciar, b);
             else if (b.dataset.completar) completar(b.dataset.completar, b);
             else if (b.dataset.sumar) sumar(b.dataset.sumar, b.dataset.talla, parseInt(b.dataset.n), parseInt(b.dataset.max), b);
-            else if (b.dataset.sumarTotal) {
+            else if (b.dataset.sumarManual) {
+                const caja = b.closest('.tav__manual').querySelector('input');
+                sumar(b.dataset.sumarManual, b.dataset.talla, parseInt(caja.value), parseInt(b.dataset.max), b);
+            } else if (b.dataset.sumarTotal) {
                 const n = b.dataset.sumarTotal;
                 sumar(n, 'total', parseInt(document.getElementById(`cant-${n}`).value), parseInt(b.dataset.max), b);
             } else if (b.dataset.abrirPaquete) {
@@ -483,6 +496,14 @@
                 caja.classList.toggle('abierto');
                 if (caja.classList.contains('abierto')) paquetesAbiertos.add(id); else paquetesAbiertos.delete(id);
             }
+        });
+
+        // Enter en la casilla de cantidad = tocar "Sumar"
+        $('lista').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' || !e.target.matches('.tav__manual input, .total-av input')) return;
+            e.preventDefault();
+            const b = e.target.parentElement.querySelector('button');
+            if (b && !b.disabled) b.click();
         });
 
         document.querySelectorAll('[data-filtro]').forEach((b) => b.addEventListener('click', () => {

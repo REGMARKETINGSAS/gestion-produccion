@@ -149,8 +149,132 @@
         return { res, unidades, avance, despachadas, estados, porArea, vencidasU, dias, delMes, delPasado, aTiempo, semanas, clientes, tipos, ahora, historialCargado: historial !== null };
     }
 
+    // ---------- Producción por taller (interno / externo) ----------
+    // Cuenta lo que se terminó (órdenes enviadas al historial) en el periodo elegido.
+    const PERIODOS = [['hoy', 'Hoy'], ['7', 'Últimos 7 días'], ['15', 'Últimos 15 días'], ['mes', 'Este mes']];
+    let periodoTaller = '7';
+    try { periodoTaller = localStorage.getItem('periodoTaller') || '7'; } catch (e) {}
+    let ultimo = null; // { ordenes, historial } para repintar al cambiar el periodo
+
+    function inicioPeriodo(p) {
+        const d = new Date(); d.setHours(0, 0, 0, 0);
+        if (p === '7') d.setDate(d.getDate() - 6);
+        else if (p === '15') d.setDate(d.getDate() - 14);
+        else if (p === 'mes') d.setDate(1);
+        return d;
+    }
+    const fechaTxt = (d) => `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`;
+
+    function calcularTalleres(ordenes, historial, p) {
+        const desde = inicioPeriodo(p);
+        const filas = (historial || []).filter((h) => h.fecha_completado && new Date(h.fecha_completado) >= desde).map((h) => {
+            const dc = h.datos_completos || {};
+            const t = dc.taller === 'interno' || dc.taller === 'externo' ? dc.taller : 'sin';
+            return { t, u: totalOrden(dc) || parseInt(h.total_prendas) || 0, tipo: (dc.tipoPrenda || h.tipo_prenda || 'Sin dato').trim() };
+        });
+        const grupo = (t) => {
+            const l = filas.filter((f) => f.t === t);
+            const tipos = {};
+            l.forEach((f) => { tipos[f.tipo] = (tipos[f.tipo] || 0) + f.u; });
+            const activas = ordenes.filter((o) => (o.taller || 'sin') === t);
+            return {
+                t, ordenes: l.length, u: l.reduce((s, f) => s + f.u, 0),
+                tipos: Object.entries(tipos).sort((a, b) => b[1] - a[1]),
+                enCurso: activas.reduce((s, o) => s + totalOrden(o), 0), enCursoN: activas.length,
+            };
+        };
+        const listasSinPasar = ordenes.filter((o) => resumenOrden(o).estado === 'lista').length;
+        return { desde, interno: grupo('interno'), externo: grupo('externo'), sin: grupo('sin'), total: filas.reduce((s, f) => s + f.u, 0), listasSinPasar };
+    }
+
+    function bloqueTaller(g, total) {
+        const info = REG.TALLERES[g.t];
+        const pct = total ? Math.round((g.u / total) * 100) : 0;
+        const mas = g.tipos[0], menos = g.tipos.length > 1 ? g.tipos[g.tipos.length - 1] : null;
+        return `<div class="gt-taller gt-taller--${g.t}">
+            <div class="gt-taller__cab"><span class="gt-taller__ico"><i class="fas fa-${info.icono}"></i></span><b>${info.nombre}</b><span class="gt-pct num">${pct}%</span></div>
+            <div class="gt-cifras">
+                <div><b class="num">${fmt(g.u)}</b><span>prendas terminadas</span></div>
+                <div><b class="num">${fmt(g.ordenes)}</b><span>${g.ordenes === 1 ? 'orden' : 'órdenes'}</span></div>
+            </div>
+            ${g.tipos.length ? `
+                <div class="gt-destacados">
+                    <span class="gt-mas"><i class="fas fa-arrow-trend-up"></i> Más: <b>${esc(mas[0])}</b> (${fmt(mas[1])})</span>
+                    ${menos ? `<span class="gt-menos"><i class="fas fa-arrow-trend-down"></i> Menos: <b>${esc(menos[0])}</b> (${fmt(menos[1])})</span>` : ''}
+                </div>
+                ${barrasH(g.tipos.slice(0, 8).map(([n, v]) => ({ nombre: n, partes: [{ valor: v, color: info.color }], dato: `<b class="num">${fmt(v)}</b>` })), { max: g.tipos[0][1] })}
+                ${g.tipos.length > 8 ? `<p class="g-nota">Y ${g.tipos.length - 8} tipos más.</p>` : ''}`
+                : '<p class="g-vacio">No terminó órdenes en este periodo.</p>'}
+            <p class="gt-curso"><i class="fas fa-gears"></i> En producción ahora: <b>${fmt(g.enCurso)}</b> prendas en ${g.enCursoN} ${g.enCursoN === 1 ? 'orden' : 'órdenes'}</p>
+        </div>`;
+    }
+
+    function textoResumen(k, p) {
+        const nombre = PERIODOS.find(([v]) => v === p)[1].toLowerCase();
+        const linea = (g) => {
+            const info = REG.TALLERES[g.t];
+            let l = `${info.nombre}: ${fmt(g.u)} prendas en ${g.ordenes} ${g.ordenes === 1 ? 'orden' : 'órdenes'}`;
+            if (g.tipos.length) l += `. Más: ${g.tipos[0][0]} (${fmt(g.tipos[0][1])})`;
+            if (g.tipos.length > 1) l += `. Menos: ${g.tipos[g.tipos.length - 1][0]} (${fmt(g.tipos[g.tipos.length - 1][1])})`;
+            return l;
+        };
+        const hoy = new Date();
+        return [
+            `Producción terminada · ${nombre} (${fechaTxt(k.desde)} al ${fechaTxt(hoy)})`,
+            `Total: ${fmt(k.total)} prendas`,
+            linea(k.interno),
+            linea(k.externo),
+            k.sin.u ? `Sin taller asignado: ${fmt(k.sin.u)} prendas` : '',
+        ].filter(Boolean).join('\n');
+    }
+
+    function tarjetaTalleres(ordenes, historial) {
+        const p = PERIODOS.some(([v]) => v === periodoTaller) ? periodoTaller : '7';
+        const selector = `<div class="gt-periodos" role="group" aria-label="Periodo">${PERIODOS.map(([v, t]) => `<button type="button" data-periodo-taller="${v}" aria-pressed="${v === p}">${t}</button>`).join('')}</div>`;
+        if (historial === null) return tarjeta('Producción por taller', 'warehouse', selector + vacio('No se pudo leer el historial. Se reintenta solo.'), '', 'g-completa');
+        const k = calcularTalleres(ordenes, historial, p);
+        const pi = k.total ? (k.interno.u / k.total) * 100 : 0, pe = k.total ? (k.externo.u / k.total) * 100 : 0;
+        const cuerpo = `${selector}
+            <div class="gt-total">
+                <div><b class="num">${fmt(k.total)}</b><span>prendas terminadas del ${fechaTxt(k.desde)} a hoy</span></div>
+                <div class="gt-comparar" title="Interno ${Math.round(pi)}% · Externo ${Math.round(pe)}%">
+                    ${k.total ? `<span style="width:${pi}%;background:${REG.TALLERES.interno.color}"></span><span style="width:${pe}%;background:${REG.TALLERES.externo.color}"></span><span style="flex:1;background:#CFD8DC"></span>` : ''}
+                </div>
+                ${k.total ? (k.interno.u === k.externo.u ? '<p class="gt-quien">Los dos talleres van parejos.</p>'
+                    : `<p class="gt-quien">Produce más el <b>${(k.interno.u > k.externo.u ? REG.TALLERES.interno : REG.TALLERES.externo).nombre.toLowerCase()}</b>: ${fmt(Math.abs(k.interno.u - k.externo.u))} prendas de diferencia.</p>`) : ''}
+            </div>
+            <div class="gt-talleres">${bloqueTaller(k.interno, k.total)}${bloqueTaller(k.externo, k.total)}</div>
+            ${k.sin.u ? `<p class="g-nota"><i class="fas fa-circle-info"></i> ${fmt(k.sin.u)} prendas (${k.sin.ordenes} ${k.sin.ordenes === 1 ? 'orden' : 'órdenes'}) son de antes de que existiera el campo de taller y no se cuentan en ninguno.</p>` : ''}
+            ${k.listasSinPasar ? `<p class="g-nota"><i class="fas fa-box-archive"></i> Hay ${k.listasSinPasar} ${k.listasSinPasar === 1 ? 'orden lista que todavía no se ha pasado' : 'órdenes listas que todavía no se han pasado'} al historial. Se cuentan cuando se pasen.</p>` : ''}`;
+        const copiar = `<button type="button" class="btn btn--borde btn--chico" data-copiar-taller><i class="fas fa-copy"></i> Copiar resumen</button>`;
+        tarjetaTalleres.texto = textoResumen(k, p);
+        return tarjeta('Producción por taller', 'warehouse', cuerpo, copiar, 'g-completa');
+    }
+
+    function escucharTalleres(cont) {
+        if (cont.dataset.talleres) return;
+        cont.dataset.talleres = '1';
+        cont.addEventListener('click', async (e) => {
+            const b = e.target.closest('[data-periodo-taller]');
+            if (b && ultimo) {
+                periodoTaller = b.dataset.periodoTaller;
+                try { localStorage.setItem('periodoTaller', periodoTaller); } catch (er) {}
+                const caja = cont.querySelector('#gTalleres');
+                if (caja) caja.innerHTML = tarjetaTalleres(ultimo.ordenes, ultimo.historial);
+                return;
+            }
+            if (e.target.closest('[data-copiar-taller]')) {
+                const texto = tarjetaTalleres.texto || '';
+                try { await navigator.clipboard.writeText(texto); REG.aviso('Resumen copiado. Pégalo en WhatsApp o donde quieras.', 'ok'); }
+                catch (er) { window.prompt('Copia el resumen:', texto); }
+            }
+        });
+    }
+
     // ---------- Pintar ----------
     function pintar(cont, ordenes, historial) {
+        ultimo = { ordenes, historial };
+        escucharTalleres(cont);
         const k = calcular(ordenes, historial);
         const e = k.estados, totalOrdenes = k.res.length;
 
@@ -223,8 +347,8 @@
         const t7 = tarjeta('Clientes con más prendas', 'users', lista(k.clientes, C.azul), '<span class="g-cab__sub">en producción</span>');
         const t8 = tarjeta('Prendas en producción', 'shirt', lista(k.tipos, '#26A69A'), '<span class="g-cab__sub">por tipo</span>');
 
-        cont.innerHTML = `<div class="g-rejilla">${t1}${t2}${t3}${t5}${t4}${t6}${t7}${t8}</div>`;
+        cont.innerHTML = `<div class="g-rejilla"><div id="gTalleres" class="g-completa-caja">${tarjetaTalleres(ordenes, historial)}</div>${t1}${t2}${t3}${t5}${t4}${t6}${t7}${t8}</div>`;
     }
 
-    REG.graficas = { pintar, calcular };
+    REG.graficas = { pintar, calcular, calcularTalleres };
 })();

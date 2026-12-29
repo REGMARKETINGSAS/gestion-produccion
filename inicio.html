@@ -157,6 +157,7 @@
                 document.getElementById('kpis').innerHTML = `<div class="kpi cero" style="grid-column:1/-1"><div class="kpi__top"><span><i class="fas fa-wifi" style="background:none;display:inline"></i> Sin conexión con el servidor. Se reintentará en unos segundos.</span></div></div>`;
                 return;
             }
+            ultimas = ordenes;
             const res = ordenes.map((o) => ({ o, r: resumenOrden(o), u: urgencia(o.fechaEntrega) }));
             const activas = res.filter((x) => x.r.estado !== 'lista');
             document.getElementById('kpis').innerHTML =
@@ -187,7 +188,7 @@
             document.getElementById('nEntregas').textContent = activas.length ? `${activas.length} por entregar` : '';
             document.getElementById('entregas').innerHTML = proximas.length
                 ? proximas.map(({ o, r, u }) => `
-                    <li><a class="${u.clase}" href="ver-orden.html?orden=${encodeURIComponent(o.numeroOrden)}">
+                    <li><a class="${u.clase}" href="ver-orden.html?orden=${encodeURIComponent(o.numeroOrden)}" data-resumen="${esc(o.numeroOrden)}" title="Ver por dónde va">
                         <span class="entregas__marca"></span>
                         <span class="entregas__num">${esc(o.numeroOrden)}</span>
                         <span class="entregas__info"><b>${esc(o.cliente)}</b><small>${esc(o.tipoPrenda)} · ${totalOrden(o)} uds · ${r.hechas}/${r.total} áreas</small></span>
@@ -196,6 +197,17 @@
                     </a></li>`).join('')
                 : `<li class="vacio"><i class="fas fa-mug-hot"></i><h3>Nada pendiente</h3><p>No hay entregas en curso.</p></li>`;
         }
+
+        // Clic en una entrega: primero el resumen de por dónde va (desde ahí se abre la orden completa)
+        let ultimas = [];
+        document.getElementById('entregas').addEventListener('click', (e) => {
+            const a = e.target.closest('[data-resumen]');
+            if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            const o = ultimas.find((x) => x.numeroOrden === a.dataset.resumen);
+            if (!o) return;
+            e.preventDefault();
+            REG.abrirResumen(o);
+        });
 
         cargar();
         setInterval(cargar, 15000);

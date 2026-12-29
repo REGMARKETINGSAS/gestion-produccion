@@ -93,6 +93,39 @@
         .g-rejilla { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
         .g-tarjeta { grid-column: span 2; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
         .g-tarjeta.g-ancha { grid-column: span 4; }
+        /* Producción por taller */
+        .g-completa-caja { grid-column: 1 / -1; min-width: 0; }
+        .g-completa-caja > .g-tarjeta { height: 100%; }
+        .gt-periodos { display: flex; flex-wrap: wrap; gap: 6px; }
+        .gt-periodos button { border: 1.5px solid #C3D0E0; background: #fff; color: var(--azul-800); border-radius: 999px; padding: 7px 14px; font: 600 .86rem var(--fuente); cursor: pointer; min-height: 38px; }
+        .gt-periodos button[aria-pressed="true"] { background: var(--oscuro); border-color: var(--oscuro); color: #fff; }
+        .gt-periodos button:focus-visible { outline: 3px solid var(--celeste); outline-offset: 2px; }
+        .gt-total { display: grid; gap: 8px; }
+        .gt-total > div:first-child { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+        .gt-total > div:first-child b { font-size: 2rem; font-weight: 800; color: var(--azul-800); line-height: 1; }
+        .gt-total > div:first-child span { color: var(--gris); font-size: .88rem; }
+        .gt-comparar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; background: #EDF2F7; }
+        .gt-quien { font-size: .9rem; color: var(--tinta-2); }
+        .gt-talleres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .gt-taller { border: 1.5px solid var(--borde); border-radius: 16px; padding: 14px 16px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+        .gt-taller--interno { border-color: #BBD3F0; background: #F7FAFF; }
+        .gt-taller--externo { border-color: #F5CDA8; background: #FFFAF5; }
+        .gt-taller__cab { display: flex; align-items: center; gap: 10px; }
+        .gt-taller__cab b { font-size: 1.02rem; }
+        .gt-taller__ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; }
+        .gt-taller--interno .gt-taller__ico { background: #1565C0; }
+        .gt-taller--externo .gt-taller__ico { background: #E65100; }
+        .gt-pct { margin-left: auto; font-weight: 800; color: var(--gris); }
+        .gt-cifras { display: flex; gap: 22px; flex-wrap: wrap; }
+        .gt-cifras div { display: grid; line-height: 1.1; }
+        .gt-cifras b { font-size: 1.6rem; font-weight: 800; color: var(--tinta); }
+        .gt-cifras span { font-size: .8rem; color: var(--gris); }
+        .gt-destacados { display: flex; flex-wrap: wrap; gap: 6px; }
+        .gt-destacados span { font-size: .8rem; padding: 5px 10px; border-radius: 999px; }
+        .gt-mas { background: var(--verde-50); color: var(--verde); }
+        .gt-menos { background: #FFF1E6; color: #A84300; }
+        .gt-curso { font-size: .82rem; color: var(--gris); border-top: 1px dashed #D5DEEA; padding-top: 10px; }
+        @media (max-width: 760px) { .gt-talleres { grid-template-columns: 1fr; } }
         .g-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
         .g-cab h3 { font-size: .98rem; font-weight: 700; display: flex; gap: 8px; align-items: center; }
         .g-cab h3 i { color: var(--azul-700); font-size: .9rem; }
@@ -203,7 +236,9 @@
         .grupo--manana .grupo__punto, .grupo--semana .grupo__punto { background: var(--ambar); }
         .grupo--listas .grupo__punto { background: var(--verde-2); } .grupo--listas .grupo__titulo { color: var(--verde); }
         .grupo__lista { display: grid; gap: 10px; }
-        .fila__abrir { color: inherit; text-decoration: none; display: block; min-width: 0; border-radius: 8px; }
+        .fila__abrir { color: inherit; text-decoration: none; display: block; min-width: 0; max-width: 100%; border-radius: 8px; background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+        .fila[data-resumen]:hover { border-color: #9DB7DA; }
+        .fila__abrir:focus-visible { outline: 3px solid var(--celeste); outline-offset: 3px; }
         .fila__abrir:hover .fila__num { text-decoration: underline; }
         .fila__abrir .fila__cliente { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         @media (max-width: 760px) {
@@ -301,17 +336,18 @@
             const r = resumenOrden(o);
             const n = esc(o.numeroOrden);
             const clase = r.estado === 'lista' ? 'lista' : u.clase;
-            return `<article class="tarjeta fila fila--${clase}">
+            return `<article class="tarjeta fila fila--${clase}" data-resumen="${n}" title="Clic para ver por dónde va">
                 ${o.imagenDiseno ? `<img class="mini" src="${esc(o.imagenDiseno)}" alt="Diseño" data-ver-imagen="${esc(o.imagenDiseno)}" data-titulo="Orden ${n}" loading="lazy">` : '<div class="mini mini--vacia"><i class="fas fa-shirt"></i></div>'}
                 <div style="min-width:0">
-                    <a class="fila__abrir" href="ver-orden.html?orden=${encodeURIComponent(o.numeroOrden)}" title="Ver la orden ${n}">
+                    <button type="button" class="fila__abrir" data-resumen="${n}" aria-label="Ver por dónde va la orden ${n}">
                         <div class="fila__num">${n}</div>
                         <div class="fila__cliente">${esc(o.cliente)}</div>
-                    </a>
+                    </button>
                     <div class="fila__meta">
                         <span class="chip chip--${u.clase}"><i class="fas fa-calendar"></i> ${fechaCorta(o.fechaEntrega)} · ${esc(u.corto)}</span>
                         <span class="chip">${esc(o.tipoPrenda)} · ${totalOrden(o)} uds</span>
                         ${o.tela ? `<span class="chip">${esc(REG.valorCampo('tela', o.tela))}</span>` : ''}
+                        ${REG.chipTaller(o.taller)}
                     </div>
                 </div>
                 <div class="fila__avance">
@@ -504,7 +540,13 @@
         // ---------- Acciones ----------
         $('lista').addEventListener('click', async (e) => {
             const t = e.target.closest('[data-abrir-paquete],[data-eliminar],[data-historial],[data-historial-paquete]');
-            if (!t) return;
+            if (!t) {
+                // Clic en la tarjeta (no en un botón, enlace o la foto): resumen de por dónde va
+                if (e.target.closest('a, button:not(.fila__abrir), input, [data-ver-imagen]')) return;
+                const f = e.target.closest('[data-resumen]');
+                if (f) REG.abrirResumen(ordenes.find((x) => x.numeroOrden === f.dataset.resumen));
+                return;
+            }
             if (t.dataset.historialPaquete) {
                 e.stopPropagation();
                 paqueteAlHistorial(t.dataset.historialPaquete, t);
@@ -749,6 +791,12 @@
                         <div class="campo" style="grid-column:span 2"><label for="pArte">Arte / diseño</label><input id="pArte" placeholder="Nombre del diseño"></div>
                         <div class="campo"><label for="pPedido">Fecha del pedido <span class="obl">*</span></label><input type="date" id="pPedido" value="${REG.hoyISO()}"></div>
                         <div class="campo"><label for="pEntrega" style="color:var(--rojo)">Fecha de entrega <span class="obl">*</span></label><input type="date" id="pEntrega" min="${REG.hoyISO()}"></div>
+                        <div class="campo" style="grid-column:span 2" id="pTallerCampo"><label>Taller que lo hace <span class="obl">*</span></label>
+                            <div class="taller-elegir" role="radiogroup" aria-label="Taller que lo hace">
+                                <label><input type="radio" name="pTaller" value="interno"><i class="fas fa-building"></i> Interno</label>
+                                <label><input type="radio" name="pTaller" value="externo"><i class="fas fa-truck-ramp-box"></i> Externo</label>
+                            </div>
+                        </div>
                     </div>
                     <p class="seccion-titulo">Prendas del uniforme</p>
                     <div id="pPrendas"></div>
@@ -798,7 +846,13 @@
                 const arte = fondo.querySelector('#pArte').value.trim();
                 const fechaPedido = fondo.querySelector('#pPedido').value;
                 const fechaEntrega = fondo.querySelector('#pEntrega').value;
+                const taller = fondo.querySelector('[name="pTaller"]:checked')?.value || '';
                 if (!cliente || !fechaPedido || !fechaEntrega) return REG.aviso('Completa el cliente y las dos fechas.', 'alerta');
+                if (!taller) {
+                    fondo.querySelector('#pTallerCampo').classList.add('campo--error');
+                    fondo.querySelector('#pTallerCampo').scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    return REG.aviso('Elige si el paquete lo hace el taller interno o el externo.', 'alerta');
+                }
                 for (let i = 0; i < prendas.length; i++) {
                     const p = prendas[i].f.validar();
                     if (p) return REG.aviso(`Prenda ${i + 1}: ${p}`, 'alerta');
@@ -820,6 +874,7 @@
                         numeroOrden: String(primero + i).padStart(3, '0'),
                         cliente, arte, fechaPedido, fechaEntrega,
                         ...d,
+                        taller,
                         // Igual que antes: en el paquete solo se guardan las tallas con cantidad
                         tallas: Object.fromEntries(Object.entries(d.tallas).filter(([, v]) => v > 0)),
                         paqueteId,

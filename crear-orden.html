@@ -74,6 +74,14 @@
                             <label for="fechaEntrega" style="color:var(--rojo)">Fecha de entrega <span class="obl">*</span></label>
                             <input type="date" id="fechaEntrega" required>
                         </div>
+                        <div class="campo" style="grid-column:span 2" id="tallerCampo">
+                            <label id="tallerEtiqueta">Taller que lo hace <span class="obl">*</span></label>
+                            <div class="taller-elegir" role="radiogroup" aria-labelledby="tallerEtiqueta">
+                                <label><input type="radio" name="taller" value="interno"><i class="fas fa-building"></i> Interno</label>
+                                <label><input type="radio" name="taller" value="externo"><i class="fas fa-truck-ramp-box"></i> Externo</label>
+                            </div>
+                            <span class="ayuda">Sirve para el resumen de cuánto produce cada taller.</span>
+                        </div>
                     </div>
                 </section>
 
@@ -93,6 +101,7 @@
                     <div class="resumen__dato"><span>Cliente</span><span id="rCliente">—</span></div>
                     <div class="resumen__dato"><span>Prenda</span><span id="rPrenda">—</span></div>
                     <div class="resumen__dato"><span>Entrega</span><span id="rEntrega">—</span></div>
+                    <div class="resumen__dato"><span>Taller</span><span id="rTaller">—</span></div>
                 </div>
                 <div>
                     <div class="etiqueta" style="margin-bottom:8px">Pasa por</div>
@@ -128,12 +137,16 @@
             $('rPrenda').textContent = d.tipoPrenda || '—';
             const f = $('fechaEntrega').value;
             $('rEntrega').innerHTML = f ? `${fechaCorta(f)} <span class="chip chip--${urgencia(f).clase}">${urgencia(f).corto}</span>` : '—';
+            const t = tallerElegido();
+            $('rTaller').textContent = t ? REG.TALLERES[t].corto : '—';
             $('rTotal').textContent = prenda.total();
             $('rUnidad').textContent = conf?.tallas === 'cantidad' ? 'unidades' : 'prendas';
             const areas = Object.entries(d.requerimientos || {}).filter(([, v]) => v).map(([k]) => k);
             $('rAreas').innerHTML = areas.length ? areas.map((a) => `<span class="chip chip--azul">${esc(NOMBRE_REQ[a])}</span>`).join('') : '<span class="muted" style="font-size:.85rem">Elige las áreas</span>';
         }
         ['cliente', 'fechaEntrega', 'numeroOrden'].forEach((id) => $(id).addEventListener('input', actualizarResumen));
+        function tallerElegido() { return document.querySelector('[name="taller"]:checked')?.value || ''; }
+        document.querySelectorAll('[name="taller"]').forEach((r) => r.addEventListener('change', actualizarResumen));
 
         // ---------- Arranque ----------
         $('fechaPedido').value = REG.hoyISO();
@@ -157,6 +170,8 @@
                 $('fechaPedido').value = orden.fechaPedido || '';
                 $('fechaEntrega').value = orden.fechaEntrega || '';
                 prenda.cargar(orden);
+                const radio = document.querySelector(`[name="taller"][value="${orden.taller}"]`);
+                if (radio) radio.checked = true;
                 $('ayudaNumero').textContent = 'No se puede cambiar.';
                 $('avisoEdicion').innerHTML = `<div class="editando"><i class="fas fa-pen"></i> Editando. El avance de las áreas se conserva.</div>`;
                 document.querySelectorAll('[data-guardar] span').forEach((s) => (s.textContent = 'Guardar cambios'));
@@ -209,6 +224,11 @@
             if (!$('fechaPedido').value) return marcarError('fechaPedido', 'Elige la fecha del pedido.');
             if (!$('fechaEntrega').value) return marcarError('fechaEntrega', 'Elige la fecha de entrega.');
             if (!ordenOriginal && $('fechaEntrega').value < REG.hoyISO()) return marcarError('fechaEntrega', 'La fecha de entrega ya pasó.');
+            if (!tallerElegido()) {
+                $('tallerCampo').classList.add('campo--error');
+                $('tallerCampo').scrollIntoView({ block: 'center', behavior: 'smooth' });
+                return REG.aviso('Elige si la orden la hace el taller interno o el externo.', 'alerta');
+            }
             const problema = prenda.validar();
             if (problema) return REG.aviso(problema, 'alerta');
 
@@ -234,6 +254,7 @@
                 fechaEntrega: $('fechaEntrega').value,
                 arte: $('arte').value.trim(),
                 ...datos,
+                taller: tallerElegido(),
                 descripcionPedido: ordenOriginal?.descripcionPedido || '',
             };
 

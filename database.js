@@ -20,6 +20,10 @@ const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // ==========================================
 const PREFIJOS_TALLAS_NINO = ['PTN', 'PJN', 'SDN', 'CHN', 'PN', 'TPN'];
 const CLAVE_TALLAS_NINO = '_tallasNino';
+// El taller que hace la orden ('interno' o 'externo') también va dentro de "requerimientos",
+// bajo "_taller". Así no hace falta crear columnas nuevas en la base.
+const CLAVE_TALLER = '_taller';
+const TALLERES = ['interno', 'externo'];
 
 function esTallaNino(clave) {
     return PREFIJOS_TALLAS_NINO.some(p => clave.startsWith(p + '-'));
@@ -29,6 +33,8 @@ function esTallaNino(clave) {
 function requerimientosParaBD(orden) {
     const req = { ...(orden.requerimientos || {}) };
     delete req[CLAVE_TALLAS_NINO];
+    delete req[CLAVE_TALLER];
+    if (TALLERES.includes(orden.taller)) req[CLAVE_TALLER] = orden.taller;
     const nino = {};
     Object.entries(orden.tallas || {}).forEach(([clave, cantidad]) => {
         const n = parseInt(cantidad) || 0;
@@ -46,7 +52,9 @@ function separarTallasNino(requerimientosBD) {
         if (esTallaNino(clave)) nino[clave] = parseInt(cantidad) || 0;
     });
     delete req[CLAVE_TALLAS_NINO];
-    return { requerimientos: req, tallasNino: nino };
+    const taller = TALLERES.includes(req[CLAVE_TALLER]) ? req[CLAVE_TALLER] : '';
+    delete req[CLAVE_TALLER];
+    return { requerimientos: req, tallasNino: nino, taller };
 }
 
 // ==========================================
@@ -519,9 +527,10 @@ function convertirOrdenParaBD(orden) {
  * Convertir orden del formato de BD al formato del sistema
  */
 function convertirOrdenDesdeBD(ordenBD) {
-    const { requerimientos, tallasNino } = separarTallasNino(ordenBD.requerimientos);
+    const { requerimientos, tallasNino, taller } = separarTallasNino(ordenBD.requerimientos);
     return {
         numeroOrden: ordenBD.numero_orden,
+        taller,
         cliente: ordenBD.cliente,
         fechaPedido: ordenBD.fecha_pedido,
         fechaEntrega: ordenBD.fecha_entrega,

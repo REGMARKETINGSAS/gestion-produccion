@@ -107,7 +107,7 @@
 
     // Opciones de las listas (los valores guardados son los de siempre).
     const OPCIONES = {
-        impresora: [['', 'Seleccionar…'], ['EPSON', 'EPSON'], ['KAROLG', 'KAROLG'], ['GRAFTECK', 'GRAFTECK'], ['OTRA', 'OTRA']],
+        impresora: [['', 'Seleccionar…'], ['EPSON', 'EPSON'], ['KAROLG', 'KAROLG'], ['GRAFTECK', 'GRAFTECK'], ['ESS', 'ESS'], ['OTRA', 'OTRA']],
         tela: [['', 'Seleccionar…'], ['PIEL-DURAZNO', 'Piel durazno'], ['SUDAFRICA', 'Sudáfrica'], ['Otra', 'Otra…']],
         molde: [['', 'Seleccionar…'], ['Normal', 'Normal'], ['Encogimiento', 'Encogimiento'], ['Talla Arriba', 'Talla arriba'], ['Otro', 'Otro…']],
         cuello: [['', 'Seleccionar…'], ['Redondo', 'Redondo'], ['V', 'En V'], ['Sublimado', 'Sublimado'], ['Polo', 'Polo']],
@@ -342,6 +342,122 @@
             if (window.ResizeObserver) new ResizeObserver(medir).observe(zona);
         });
     }
+    // ---------- Taller que hace la orden ----------
+    const TALLERES = { interno: { nombre: 'Taller interno', corto: 'Interno', icono: 'building', color: '#1565C0' }, externo: { nombre: 'Taller externo', corto: 'Externo', icono: 'truck-ramp-box', color: '#E65100' } };
+    const nombreTaller = (t) => (TALLERES[t] ? TALLERES[t].nombre : 'Sin taller asignado');
+    const chipTaller = (t) => (TALLERES[t] ? `<span class="chip chip--taller chip--taller-${t}"><i class="fas fa-${TALLERES[t].icono}"></i> ${TALLERES[t].corto}</span>` : '');
+
+    // ---------- Resumen de una orden: por dónde va ----------
+    // Cuántas prendas lleva hechas un área (sin pasarse de lo pedido en cada talla).
+    function hechasEnArea(orden, a) {
+        const total = totalOrden(orden);
+        if (estadoArea(orden, a) === 'completado') return total;
+        const prog = orden[claveProgreso(a)] || {};
+        if (orden.cantidadTotal) return Math.min(parseInt(prog.total) || 0, total);
+        return Object.entries(orden.tallas || {}).reduce((s, [t, c]) => s + Math.min(parseInt(prog[t]) || 0, parseInt(c) || 0), 0);
+    }
+    // Dónde está la orden ahora: las áreas en proceso; si no hay, la siguiente sin empezar.
+    function dondeVa(orden) {
+        const areas = areasDe(orden);
+        const enCurso = areas.filter((a) => estadoArea(orden, a) === 'en-proceso');
+        if (enCurso.length) return { tipo: 'proceso', areas: enCurso };
+        const sig = areas.find((a) => estadoArea(orden, a) !== 'completado');
+        if (sig) return { tipo: areas.some((a) => estadoArea(orden, a) === 'completado') ? 'espera' : 'nueva', areas: [sig] };
+        return { tipo: 'lista', areas: [] };
+    }
+
+    // Ventana con el resumen de la orden. El botón "atrás" del navegador o del celular la cierra.
+    function abrirResumen(orden) {
+        if (!orden) return;
+        document.querySelectorAll('.modal-fondo--resumen').forEach((m) => m.remove());
+        const n = encodeURIComponent(orden.numeroOrden);
+        const total = totalOrden(orden);
+        const u = urgencia(orden.fechaEntrega);
+        const r = resumenOrden(orden);
+        const va = dondeVa(orden);
+        const nombres = (lista) => lista.map((a) => `<b>${esc(AREAS[a].nombre)}</b>`).join(' y ');
+        const ahora = {
+            proceso: ['gears', 'ahora', `Ahora va en ${nombres(va.areas)}`],
+            espera: ['hourglass-half', 'espera', `Sigue ${nombres(va.areas)}, que todavía no la empieza`],
+            nueva: ['hourglass-start', 'espera', `Todavía no empieza. La primera área es ${nombres(va.areas)}`],
+            lista: ['circle-check', 'lista', 'Terminada en todas sus áreas'],
+        }[va.tipo];
+
+        const pasos = areasDe(orden).map((a) => {
+            const e = estadoArea(orden, a);
+            const hechas = hechasEnArea(orden, a);
+            const pct = total ? Math.round((hechas / total) * 100) : 0;
+            const etiqueta = e === 'completado' ? 'Terminada' : e === 'en-proceso' ? 'En proceso' : 'Sin empezar';
+            // Detalle por talla solo donde se está trabajando
+            let detalle = '';
+            if (e === 'en-proceso' && !orden.cantidadTotal) {
+                const prog = orden[claveProgreso(a)] || {};
+                detalle = `<div class="rs-tallas">${gruposConCantidad(orden).flatMap((g) => g.tallas).map((t) => {
+                    const h = Math.min(parseInt(prog[t.clave]) || 0, t.cantidad);
+                    return `<span class="${h >= t.cantidad ? 'ok' : h ? 'parcial' : ''}">${esc(t.etiqueta)} <b>${h}/${t.cantidad}</b></span>`;
+                }).join('')}</div>`;
+            }
+            return `<li class="rs-paso rs-paso--${e}${va.areas.includes(a) && va.tipo !== 'lista' ? ' rs-paso--actual' : ''}">
+                <span class="rs-paso__ico" style="--c:${AREAS[a].color}"><i class="fas fa-${e === 'completado' ? 'check' : AREAS[a].icono}"></i></span>
+                <div class="rs-paso__info">
+                    <div class="rs-paso__cab"><b>${esc(AREAS[a].nombre)}</b><span class="rs-estado">${etiqueta}</span></div>
+                    <div class="rs-paso__barra"><div class="barra-avance ${e === 'completado' ? 'lista' : ''}"><span style="width:${pct}%"></span></div><small class="num">${hechas} de ${total}</small></div>
+                    ${detalle}
+                </div>
+            </li>`;
+        }).join('');
+
+        const fondo = document.createElement('div');
+        fondo.className = 'modal-fondo modal-fondo--resumen';
+        fondo.innerHTML = `<div class="modal modal--resumen" role="dialog" aria-modal="true" aria-labelledby="rsTitulo">
+            <div class="modal__cab">
+                <h2 id="rsTitulo"><i class="fas fa-route"></i> Orden ${esc(orden.numeroOrden)}</h2>
+                <button type="button" class="btn btn--suave btn--icono" data-rs-cerrar aria-label="Cerrar"><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="modal__cuerpo">
+                <div class="rs-cab">
+                    ${orden.imagenDiseno ? `<img class="mini" src="${esc(orden.imagenDiseno)}" alt="Diseño" data-rs-imagen>` : '<div class="mini mini--vacia"><i class="fas fa-shirt"></i></div>'}
+                    <div style="min-width:0">
+                        <div class="rs-cliente">${esc(orden.cliente || '')}</div>
+                        <div class="rs-meta">
+                            <span class="chip">${esc(orden.tipoPrenda || '')} · ${total} ${orden.cantidadTotal ? 'uds' : 'prendas'}</span>
+                            <span class="chip chip--${u.clase}"><i class="fas fa-calendar"></i> ${fechaCorta(orden.fechaEntrega)} · ${esc(u.corto || u.texto)}</span>
+                            ${chipTaller(orden.taller)}
+                            ${orden.paqueteId ? `<span class="chip chip--rosa"><i class="fas fa-layer-group"></i> ${esc(orden.paqueteId)}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+                <div class="rs-ahora rs-ahora--${ahora[1]}"><i class="fas fa-${ahora[0]}"></i><span>${ahora[2]}</span></div>
+                <div class="rs-total"><span>${r.hechas} de ${r.total} áreas terminadas</span><span class="num">${r.pct}%</span></div>
+                <ol class="rs-pasos">${pasos || '<li class="muted">Esta orden no tiene áreas marcadas.</li>'}</ol>
+                ${orden.requerimientos?.bordado ? '<p class="rs-nota"><i class="fas fa-ring"></i> También lleva bordado.</p>' : ''}
+                ${orden.observaciones ? `<p class="rs-nota"><i class="fas fa-triangle-exclamation"></i> ${esc(orden.observaciones)}</p>` : ''}
+            </div>
+            <div class="modal__pie">
+                <button type="button" class="btn btn--suave" data-rs-cerrar><i class="fas fa-arrow-left"></i> Volver</button>
+                <a class="btn btn--borde" href="ver-orden.html?orden=${n}&pdf=1"><i class="fas fa-file-pdf"></i> PDF</a>
+                <a class="btn btn--primario" href="ver-orden.html?orden=${n}"><i class="fas fa-file-lines"></i> Ver la orden completa</a>
+            </div>
+        </div>`;
+        let conHistoria = false;
+        const quitar = () => { fondo.remove(); document.removeEventListener('keydown', tecla); window.removeEventListener('popstate', alVolver); };
+        const cerrar = () => { if (conHistoria) history.back(); else quitar(); };
+        const alVolver = () => { conHistoria = false; quitar(); };
+        const tecla = (e) => { if (e.key === 'Escape') cerrar(); };
+        fondo.addEventListener('click', (e) => {
+            if (e.target === fondo || e.target.closest('[data-rs-cerrar]')) cerrar();
+            if (e.target.closest('[data-rs-imagen]')) verImagen(orden.imagenDiseno, `Orden ${orden.numeroOrden}`);
+        });
+        document.addEventListener('keydown', tecla);
+        try { history.pushState({ resumen: orden.numeroOrden }, ''); conHistoria = true; window.addEventListener('popstate', alVolver); } catch (e) {}
+        document.body.appendChild(fondo);
+        fondo.querySelector('[data-rs-cerrar]').focus();
+    }
+
+    document.addEventListener('change', (e) => {
+        if (e.target.closest('.taller-elegir')) e.target.closest('.campo')?.classList.remove('campo--error');
+    });
+
     document.addEventListener('DOMContentLoaded', burbujas);
     window.addEventListener('load', burbujas);
     setTimeout(burbujas, 300);
@@ -351,5 +467,6 @@
         PRENDAS, MENU_PRENDAS, NOMBRE_PRENDA, OPCIONES, ETIQUETA_CAMPO,
         esc, hoyISO, diasPara, urgencia, fechaCorta, fechaLarga, totalOrden, areasDe, estadoArea, resumenOrden, gruposConCantidad, valorCampo,
         exigirSesion, cerrarSesion, aviso, confirmar, verImagen, prepararImagen, encabezado,
+        TALLERES, nombreTaller, chipTaller, hechasEnArea, dondeVa, abrirResumen,
     };
 })();

@@ -387,3 +387,52 @@ body { background: var(--fondo); }
 .barra > *:not(.burbujas), .lado > *:not(.burbujas), .selector > *:not(.burbujas) { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .burbujas { display: none; } }
 @media print { .burbujas { display: none; } }
+
+/* ---------- Taller interno / externo ---------- */
+.chip--taller-interno { background: #E3F0FD; color: #0D47A1; }
+.chip--taller-externo { background: #FFF0E0; color: #B23C00; }
+.taller-elegir { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.taller-elegir label { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid #C3D0E0; border-radius: 12px; cursor: pointer; font-weight: 700; background: #fff; min-height: 46px; }
+.taller-elegir input { position: absolute; opacity: 0; pointer-events: none; }
+.taller-elegir i { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: #EEF2F7; color: var(--gris); flex: none; }
+.taller-elegir label:has(input:focus-visible) { outline: 3px solid var(--celeste); outline-offset: 2px; }
+.taller-elegir label:has(input[value="interno"]:checked) { border-color: #1565C0; background: #F2F8FF; color: #0D47A1; }
+.taller-elegir label:has(input[value="interno"]:checked) i { background: #1565C0; color: #fff; }
+.taller-elegir label:has(input[value="externo"]:checked) { border-color: #E65100; background: #FFF7F0; color: #B23C00; }
+.taller-elegir label:has(input[value="externo"]:checked) i { background: #E65100; color: #fff; }
+.campo--error .taller-elegir label { border-color: var(--rojo); }
+
+/* ---------- Resumen de una orden (por dónde va) ---------- */
+.modal--resumen { max-width: 640px; }
+.rs-cab { display: flex; gap: 14px; align-items: center; }
+.rs-cliente { font-size: 1.15rem; font-weight: 800; color: var(--tinta); }
+.rs-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rs-ahora { display: flex; align-items: center; gap: 12px; margin: 16px 0 10px; padding: 14px 16px; border-radius: 14px; font-size: 1.02rem; }
+.rs-ahora i { font-size: 1.3rem; }
+.rs-ahora--ahora { background: #FFF4E0; color: #8A4B00; }
+.rs-ahora--espera { background: #EEF3FA; color: var(--azul-800); }
+.rs-ahora--lista { background: var(--verde-50); color: var(--verde); }
+.rs-total { display: flex; justify-content: space-between; font-size: .84rem; font-weight: 600; color: var(--gris); margin-bottom: 6px; }
+.rs-pasos { list-style: none; display: grid; gap: 0; position: relative; }
+.rs-paso { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 10px 0; position: relative; }
+.rs-paso:not(:last-child)::after { content: ''; position: absolute; left: 19px; top: 46px; bottom: -6px; width: 2px; background: #DCE4EF; }
+.rs-paso__ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #EEF2F7; color: #90A4AE; border: 2px solid #DCE4EF; position: relative; z-index: 1; }
+.rs-paso--en-proceso .rs-paso__ico { background: #FFF4E0; color: #B45309; border-color: #F59E0B; }
+.rs-paso--completado .rs-paso__ico { background: var(--verde-2); color: #fff; border-color: var(--verde-2); }
+.rs-paso--actual { background: #FFFBF3; border-radius: 12px; margin: 0 -8px; padding: 10px 8px; }
+.rs-paso--actual .rs-paso__ico { box-shadow: 0 0 0 5px rgba(245, 158, 11, .2); }
+.rs-paso__cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rs-estado { font-size: .78rem; font-weight: 700; color: var(--gris); }
+.rs-paso--en-proceso .rs-estado { color: #B45309; }
+.rs-paso--completado .rs-estado { color: var(--verde); }
+.rs-paso__barra { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-top: 6px; }
+.rs-paso__barra small { font-size: .78rem; color: var(--gris); font-weight: 600; }
+.rs-paso--en-proceso .barra-avance > span { background: #F59E0B; }
+.rs-tallas { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.rs-tallas span { font-size: .76rem; padding: 3px 8px; border-radius: 8px; background: #EEF2F7; color: var(--gris); }
+.rs-tallas span.parcial { background: #FFF0D6; color: #8A4B00; }
+.rs-tallas span.ok { background: var(--verde-50); color: var(--verde); }
+.rs-nota { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #FFF7ED; color: #8A4B00; font-size: .88rem; display: flex; gap: 8px; align-items: flex-start; }
+.modal--resumen .modal__pie { flex-wrap: wrap; }
+@media (max-width: 560px) { .modal--resumen .modal__pie .btn { flex: 1 1 auto; } }
+[data-resumen] { cursor: pointer; }

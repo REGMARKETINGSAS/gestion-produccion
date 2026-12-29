@@ -364,6 +364,10 @@
                         <span class="info-value" id="infoArte">-</span>
                     </div>
                     <div class="info-row">
+                        <span class="info-label">TALLER:</span>
+                        <span class="info-value" id="infoTaller">-</span>
+                    </div>
+                    <div class="info-row">
                         <span class="info-label">DESCRIPCIÓN PEDIDO:</span>
                         <span class="info-value" id="infoDescripcionPedido">-</span>
                     </div>
@@ -934,6 +938,7 @@
             }
             document.getElementById('infoCliente').textContent = orden.cliente;
             document.getElementById('infoArte').textContent = orden.arte || '-';
+            document.getElementById('infoTaller').textContent = orden.taller ? (orden.taller === 'externo' ? 'Externo' : 'Interno') : '-';
             document.getElementById('infoFechaPedido').textContent = formatearFecha(orden.fechaPedido);
             document.getElementById('infoFechaEntrega').textContent = formatearFecha(orden.fechaEntrega);
 
